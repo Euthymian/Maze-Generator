@@ -6,6 +6,9 @@ public sealed class MazeGenerator : MonoBehaviour
 {
     private const int MinimumSize = 5;
     private const float CellSize = 1.5f;
+    private const float EastWestWallYaw = 0f;     
+    private const float NorthSouthWallYaw = 90f;
+    private const int NoDoor = -1;
 
     [SerializeField, Min(MinimumSize)] private int sizeX = MinimumSize;
     [SerializeField, Min(MinimumSize)] private int sizeZ = MinimumSize;
@@ -44,7 +47,6 @@ public sealed class MazeGenerator : MonoBehaviour
     public Vector3 FinishPosition { get; private set; }
     public bool IsGenerated { get; private set; }
     public int Seed { get; private set; }
-    private bool doorPlaced;
     
     public static int? NextSeed;
     
@@ -183,6 +185,8 @@ public sealed class MazeGenerator : MonoBehaviour
     private void DrawWalls(Cell[,] cells)
     {
         float halfCell = CellSize * 0.5f;
+        var walls = new List<(Vector3 position, float yaw, Material sideA, Material sideB)>();
+        var interiorWalls = new List<int>();
 
         for (int z = 0; z < sizeZ; z++)
         {
@@ -190,17 +194,34 @@ public sealed class MazeGenerator : MonoBehaviour
             {
                 Vector3 center = CellCenter(x, z);
                 Cell cell = cells[x, z];
-
-                // Each shared edge is drawn by just one of its cells.
+                
                 if ((cell & Cell.East) == 0)
-                    PlaceWall(center + Vector3.right * halfCell, 0f, westWallMaterial, eastWallMaterial);
+                {
+                    if (x < sizeX - 1)                   
+                        interiorWalls.Add(walls.Count);
+                    walls.Add((center + Vector3.right * halfCell, EastWestWallYaw, westWallMaterial, eastWallMaterial));
+                }
                 if ((cell & Cell.North) == 0)
-                    PlaceWall(center + Vector3.forward * halfCell, 90f, northWallMaterial, southWallMaterial);
-                if (x == 0)
-                    PlaceWall(center - Vector3.right * halfCell, 0f, westWallMaterial, eastWallMaterial);
-                if (z == 0)
-                    PlaceWall(center - Vector3.forward * halfCell, 90f, northWallMaterial, southWallMaterial);
+                {
+                    if (z < sizeZ - 1)
+                        interiorWalls.Add(walls.Count);
+                    walls.Add((center + Vector3.forward * halfCell, NorthSouthWallYaw, northWallMaterial, southWallMaterial));
+                }
+                if (x == 0)   // outer west edge, never a door
+                    walls.Add((center - Vector3.right * halfCell, EastWestWallYaw, westWallMaterial, eastWallMaterial));
+                if (z == 0)   // outer south edge, never a door
+                    walls.Add((center - Vector3.forward * halfCell, NorthSouthWallYaw, northWallMaterial, southWallMaterial));
             }
+        }
+        
+        int doorIndex = doorPrefab != null && interiorWalls.Count > 0
+            ? interiorWalls[UnityEngine.Random.Range(0, interiorWalls.Count)]
+            : NoDoor;
+
+        for (int i = 0; i < walls.Count; i++)
+        {
+            var wall = walls[i];
+            PlaceWall(wall.position, wall.yaw, wall.sideA, wall.sideB, i == doorIndex);
         }
     }
 
@@ -210,13 +231,11 @@ public sealed class MazeGenerator : MonoBehaviour
                            (z - (sizeZ - 1) * 0.5f) * CellSize);
     }
 
-    private void PlaceWall(Vector3 position, float yaw, Material sideAMat, Material sideBMat)
+    private void PlaceWall(Vector3 position, float yaw, Material sideAMat, Material sideBMat, bool makeDoor)
     {
         position.y = wallYPos;
         
-        bool makeDoor = !doorPlaced && doorPrefab != null && Mathf.Abs(position.x) < (sizeX - 1) * CellSize * 0.5f;
         Transform prefabToUse = makeDoor ? doorPrefab : wallPrefab;
-        if (makeDoor) doorPlaced = true;
         
         Transform wall = Instantiate(prefabToUse, transform, false);
         wall.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));

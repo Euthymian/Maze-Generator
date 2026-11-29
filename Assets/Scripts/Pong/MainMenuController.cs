@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 public class MainMenuController : MonoBehaviour
 {
     [SerializeField] private string gameSceneName = "Game";
+    [SerializeField] private int mazeSceneBuildIndex;
 
     public void StartOneVsOne()
     {
@@ -15,6 +16,11 @@ public class MainMenuController : MonoBehaviour
     {
         GameModeSettings.VsComputer = true;
         SceneManager.LoadScene(gameSceneName);
+    }
+    
+    public void BackToMaze()
+    {
+        SaveManager.ReturnFromMiniGame(mazeSceneBuildIndex);
     }
 
 }
