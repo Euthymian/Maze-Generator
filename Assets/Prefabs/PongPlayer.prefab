@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 1449258324046523792}
   - component: {fileID: -8621547023026493618}
   m_Layer: 0
-  m_Name: Player
+  m_Name: PongPlayer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
